@@ -21,6 +21,10 @@ Cross-window/application drops, modifiers, human movement, and shared physical c
 | Target flags | `--app <name>`, `--pid <pid>`, `--window-id <id>`, `--window-title <title>`, `--window-index <n>` — focus a specific app/window before dragging. (`--window-title`/`--window-index` require `--app` or `--pid`; `--window-id` does not.) |
 | `--duration <duration>` | Drag length (default `500ms`; bare values are milliseconds). Background range: 1–10000 ms. |
 | `--steps <count>` | Number of drag samples (default 20). Background range: 1–96. |
+| `--hold-before-move <duration>` | Background only. Stay still after button-down before the first sample (default `0`, range 0–5000 ms). |
+| `--lift-distance <points>` | Background only. One short first sample this many points toward the destination (default `0`, range 0–32, shorter than the path). |
+| `--hold-after-lift <duration>` | Background only. Stay still after the lift sample (default `0`, range 0–5000 ms; requires `--lift-distance`). |
+| `--hold-before-release <duration>` | Background only. Stay still at the destination before button-up (default `0`, range 0–5000 ms). |
 | `--modifiers cmd,shift,…` | Comma-separated list of modifier keys held during the drag. |
 | `--button left\|right` | Mouse button held during the drag (default `left`). |
 | `--profile <linear\|human>` | `human` enables natural-looking arcs and jitter; defaults to `linear`. |
@@ -30,7 +34,8 @@ Cross-window/application drops, modifiers, human movement, and shared physical c
 - Background drag has its own capability-gated Bridge protocol 1.39 request. Older hosts refuse before dispatch; there is no implicit foreground fallback. Background targeting comes only from the snapshot, so app/window selectors require foreground mode.
 - Signed drag receipts preserve the snapshot's optional focused-element evidence alongside its exact process/window identity and bounds. This is captured context, not proof of current focus or drop success.
 - The existing held-pointer lifecycle owns the exact-window lane, validates generation and immutable bounds at every sample, and performs terminal cleanup once at the last accepted point. Cancellation, expiry, and target drift await cleanup; a recycled PID never receives mouse-up.
-- Results count the routing primer, down, each accepted drag sample, and cleanup up. The complete count is `steps + 3`; interrupted drags retain the exact accepted prefix and target receipt with `indeterminate`/`completion_unknown` evidence, never a claim of verified drop or failed cleanup merely because the path stopped.
+- Hold and lift phases serve touch-style targets (iPhone Mirroring home-screen icons, sortable lists, sliders) that start a drag only after the pointer rests where it was pressed, moves a few points, and rests again at the drop. The order is down, hold before move, lift sample, hold after lift, the paced `steps` from the lift point to the destination over `--duration`, hold before release, up. Every phase defaults to zero, which is the original sequence; phased requests need a Bridge host that advertises `exactWindowDragPhases`, and older hosts refuse them before dispatch rather than dropping the holds.
+- Results count the routing primer, down, each accepted drag sample, and cleanup up. The complete count is `steps + 3`, plus one with a lift; interrupted drags retain the exact accepted prefix and target receipt with `indeterminate`/`completion_unknown` evidence, never a claim of verified drop or failed cleanup merely because the path stopped.
 - Input validation enforces “pick exactly one source and one destination flavor,” so you can’t accidentally mix coordinate + ID on the same side.
 - When you pass `--to-app`, the command resolves the app’s focused window via AX and drags to its midpoint; `Trash` is handled specially by scraping the Dock’s accessibility hierarchy.
 - Background element IDs resolve immediately from the supplied immutable snapshot; a missing source or destination ID retains `ELEMENT_NOT_FOUND` with explicit retry-safe, zero-dispatch refusal metadata. No target receipt is invented before target validation. Foreground IDs use `AutomationServiceBridge.waitForElement` (5 s timeout). Both use the element’s bounds midpoint as the drag point.
@@ -42,6 +47,11 @@ Cross-window/application drops, modifiers, human movement, and shared physical c
 ```bash
 # Background drag inside one captured exact window (global logical coordinates)
 peekaboo drag --from "120,180" --to "300,180" --snapshot "$SNAPSHOT_ID"
+
+# Long-press, lift, carry, and settle (touch-style reordering inside one window)
+peekaboo drag --from "200,600" --to "200,300" --snapshot "$SNAPSHOT_ID" \
+  --hold-before-move 800ms --lift-distance 8 --hold-after-lift 300ms \
+  --duration 1.2s --steps 40 --hold-before-release 500ms
 
 # Drag a file element into the Trash
 peekaboo drag --from file_tile_3 --to-app Trash --foreground

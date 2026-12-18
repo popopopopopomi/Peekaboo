@@ -54,6 +54,22 @@ public struct DragTool: MCPTool {
                     description: "Optional. Mouse button to hold during drag.",
                     enum: ["left", "right"],
                     default: "left"),
+                "hold_before_move_ms": SchemaBuilder.integer(
+                    description: "Optional, background only. Milliseconds to stay still after pressing, before " +
+                        "moving (0...5000, default 0). Use for long-press-to-lift targets.",
+                    minimum: 0, maximum: 5000, default: 0),
+                "lift_distance": SchemaBuilder.number(
+                    description: "Optional, background only. Points of one short first move toward the " +
+                        "destination (0...32, default 0), so touch-style targets start a drag.",
+                    minimum: 0, maximum: 32, default: 0),
+                "hold_after_lift_ms": SchemaBuilder.integer(
+                    description: "Optional, background only. Milliseconds to stay still after the lift move " +
+                        "(0...5000, default 0). Requires lift_distance.",
+                    minimum: 0, maximum: 5000, default: 0),
+                "hold_before_release_ms": SchemaBuilder.integer(
+                    description: "Optional, background only. Milliseconds to stay still at the destination " +
+                        "before releasing (0...5000, default 0).",
+                    minimum: 0, maximum: 5000, default: 0),
                 "foreground": SchemaBuilder.boolean(
                     description: "Optional. Confirm foreground use of the shared physical cursor. Default: false."),
             ],
@@ -128,7 +144,8 @@ public struct DragTool: MCPTool {
                         to: toPoint.point,
                         durationMilliseconds: movement.duration,
                         steps: movement.steps,
-                        button: request.button == .right ? .right : .left)
+                        button: request.button == .right ? .right : .left,
+                        phases: request.phases)
                     try drag.validate()
                     actionResult = try await self.context.snapshots.withSnapshotMutation(
                         snapshotId: snapshotID,

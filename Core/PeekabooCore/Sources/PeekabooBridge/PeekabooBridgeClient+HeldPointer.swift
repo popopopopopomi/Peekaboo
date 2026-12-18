@@ -11,7 +11,7 @@ extension PeekabooBridgeClient {
             requiresTargetIdentity: true,
             timeoutSec: Self.exactWindowDragRequestTimeout(
                 defaultTimeoutSec: self.requestTimeoutSec,
-                durationMilliseconds: request.durationMilliseconds),
+                durationMilliseconds: request.totalDurationMilliseconds),
             operationReceiptRequirement: .required)
     }
 

@@ -413,6 +413,55 @@ struct MCPSpecificToolTests {
     }
 
     @Test
+    func `Drag tool schema exposes bounded hold and lift phases`() {
+        let tool = makeTestTool(DragTool.init)
+        guard case let .object(schema) = tool.inputSchema,
+              case let .object(props)? = schema["properties"]
+        else {
+            Issue.record("Expected object schema with properties")
+            return
+        }
+        let bounds: [(String, Double)] = [
+            ("hold_before_move_ms", 5000),
+            ("lift_distance", 32),
+            ("hold_after_lift_ms", 5000),
+            ("hold_before_release_ms", 5000),
+        ]
+        for (name, maximum) in bounds {
+            guard case let .object(property)? = props[name] else {
+                Issue.record("Missing \(name)")
+                continue
+            }
+            #expect(property["minimum"] == .double(0) || property["minimum"] == .int(0))
+            #expect(property["maximum"] == .double(maximum) || property["maximum"] == .int(Int(maximum)))
+        }
+    }
+
+    @Test(arguments: 0..<5)
+    func `Drag tool refuses invalid or foreground phases before dispatch`(variant: Int) async throws {
+        let phases: [[String: Any]] = [
+            ["hold_before_move_ms": 5001],
+            ["hold_before_release_ms": -1],
+            ["lift_distance": 33.0],
+            ["hold_after_lift_ms": 200],
+            ["hold_before_move_ms": 500, "foreground": true],
+        ]
+        var raw: [String: Any] = [
+            "from_coords": "10,10",
+            "to_coords": "20,20",
+            "snapshot": "ps1_0123456789abcdef0123456789abcdef",
+        ]
+        raw.merge(phases[variant]) { _, new in new }
+        let response = try await makeTestTool(DragTool.init).execute(arguments: ToolArguments(raw: raw))
+        #expect(response.isError)
+        guard case let .text(text: message, annotations: _, _meta: _) = response.content.first else {
+            Issue.record("Expected text refusal")
+            return
+        }
+        #expect(message.contains("phases") || message.contains("lift_distance"))
+    }
+
+    @Test
     func `Physical pointer tools require explicit foreground consent`() async throws {
         let move = try await makeTestTool(MoveTool.init).execute(arguments: ToolArguments(raw: ["center": true]))
         let drag = try await makeTestTool(DragTool.init).execute(arguments: ToolArguments(raw: [

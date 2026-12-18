@@ -29,6 +29,22 @@ extension DragCommand: CommanderSignatureProviding {
                     help: "Number of intermediate steps"
                 ),
                 .commandOption(
+                    "holdBeforeMove",
+                    help: "Background only: stay still after pressing, before moving (0...5000ms)"
+                ),
+                .commandOption(
+                    "liftDistance",
+                    help: "Background only: points of one short first move toward the destination (0...32)"
+                ),
+                .commandOption(
+                    "holdAfterLift",
+                    help: "Background only: stay still after the lift move (0...5000ms; needs --lift-distance)"
+                ),
+                .commandOption(
+                    "holdBeforeRelease",
+                    help: "Background only: stay still at the destination before releasing (0...5000ms)"
+                ),
+                .commandOption(
                     "modifiers",
                     help: "Comma-separated modifiers: cmd,shift,option,ctrl,fn"
                 ),

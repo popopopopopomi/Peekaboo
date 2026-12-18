@@ -442,21 +442,30 @@ final class ExactWindowHeldPointerLifecycle {
                     windowIdentity: request.target.identity,
                     windowBounds: request.target.bounds,
                     button: request.button,
-                    expiresAfterSeconds: Double(request.durationMilliseconds) / 1000 + 2),
+                    expiresAfterSeconds: Double(request.totalDurationMilliseconds) / 1000 + 2),
                 validateTarget: validateTarget)
             let receipt = started.payload
             let termination: ExactWindowHeldPointerTermination
             do {
                 termination = try await withTaskCancellationHandler {
+                    let phases = request.phases
+                    try await self.dragHold(milliseconds: phases.holdBeforeMoveMilliseconds)
+                    var pathStart = request.from
+                    if let lift = request.liftPoint {
+                        try self.move(owner: owner, receipt: receipt, to: lift)
+                        pathStart = lift
+                        try await self.dragHold(milliseconds: phases.holdAfterLiftMilliseconds)
+                    }
                     for index in 1...request.steps {
                         try await self.dragSleeper(.seconds(
                             Double(request.durationMilliseconds) / 1000 / Double(request.steps)))
                         let fraction = CGFloat(index) / CGFloat(request.steps)
                         let point = CGPoint(
-                            x: request.from.x + (request.to.x - request.from.x) * fraction,
-                            y: request.from.y + (request.to.y - request.from.y) * fraction)
+                            x: pathStart.x + (request.to.x - pathStart.x) * fraction,
+                            y: pathStart.y + (request.to.y - pathStart.y) * fraction)
                         try self.move(owner: owner, receipt: receipt, to: point)
                     }
+                    try await self.dragHold(milliseconds: phases.holdBeforeReleaseMilliseconds)
                     try Task.checkCancellation()
                     if let dispatch = self.holds[receipt.token]?.dispatch {
                         switch self.pointerDriver.heldPointerRouteState(dispatch) {
@@ -510,6 +519,12 @@ final class ExactWindowHeldPointerLifecycle {
             }
             throw error
         }
+    }
+
+    /// A zero hold sleeps not at all, so phase-free drags keep their historical sleep sequence.
+    private func dragHold(milliseconds: Int) async throws {
+        guard milliseconds > 0 else { return }
+        try await self.dragSleeper(.milliseconds(milliseconds))
     }
 
     private func dragInterrupted(

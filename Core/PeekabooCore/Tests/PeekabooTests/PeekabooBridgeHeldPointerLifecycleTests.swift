@@ -68,6 +68,42 @@ struct PeekabooBridgeHeldPointerLifecycleTests {
         }
     }
 
+    @Test
+    func `drag hold and lift phases cross the bridge intact with their extra signed sample`() async throws {
+        let fixture = await self.makeHost(protocolVersion: .init(major: 1, minor: 39))
+        try await fixture.host.startChecked()
+        defer { Task { await fixture.host.stop() } }
+        let client = TrustedBridgeClientFixture.make(socketPath: fixture.socketPath, requestTimeoutSec: 2)
+        let handshake = try await client.handshake(client: Self.clientIdentity)
+        #expect(handshake.supportsExactWindowDragPhases)
+        #expect(await client.exactWindowDragPhasesEnabled)
+        let hold = fixture.automation.request
+        let phases = ExactWindowDragPhases(
+            holdBeforeMoveMilliseconds: 800,
+            liftDistance: 8,
+            holdAfterLiftMilliseconds: 300,
+            holdBeforeReleaseMilliseconds: 400)
+        let request = try ExactWindowDragRequest(
+            snapshotID: "ps1_0123456789abcdef0123456789abcdef",
+            target: .init(identity: hold.windowIdentity, bounds: hold.windowBounds),
+            from: hold.point,
+            to: CGPoint(x: 100, y: 100),
+            steps: 5,
+            phases: phases)
+        let result = try await client.dragExactWindow(request)
+        #expect(result.outcome?.dispatchState.unitCount?.rawValue == 9)
+        #expect(await fixture.automation.lastDragRequest == request)
+        #expect(await fixture.automation.lastDragRequest?.phases == phases)
+        let bundle = try #require(await client.lastOperationReceiptBundle())
+        try bundle.validate()
+    }
+
+    @Test
+    func `drag transport budget covers every hold phase`() {
+        #expect(PeekabooBridgeClient.exactWindowDragRequestTimeout(
+            defaultTimeoutSec: 10, durationMilliseconds: 25000) == 28)
+    }
+
     @Test(arguments: [false, true])
     func `signed drag rejects changed or omitted captured focus`(omitsFocus: Bool) async throws {
         let root = URL(fileURLWithPath: "/tmp/pb-drag-focus-\(UUID().uuidString)", isDirectory: true)
@@ -861,6 +897,7 @@ private final class HeldPointerBridgeAutomationStub:
     let supportsExactWindowHeldPointerLifecycle: Bool
     let supportsExactWindowDrag = true
     private(set) var dragCount = 0
+    private(set) var lastDragRequest: ExactWindowDragRequest?
     var dragFailure: DesktopActionFailure?
     let supportsStatelessClickVariants: Bool
     let supportsExactWindowTargetedClicks = true
@@ -882,6 +919,7 @@ private final class HeldPointerBridgeAutomationStub:
         boundTo _: ApplicationProcessIdentity?) async throws -> UIAutomationActionResult<Void>
     {
         self.dragCount += 1
+        self.lastDragRequest = request
         if let dragFailure {
             throw dragFailure
         }

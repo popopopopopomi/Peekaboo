@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.9.12-molt.1
+
+- Let background `drag` hold still after pressing, lift by a few points, and hold again before releasing (`--hold-before-move`, `--lift-distance`, `--hold-after-lift`, `--hold-before-release`; MCP `hold_before_move_ms`, `lift_distance`, `hold_after_lift_ms`, `hold_before_release_ms`), so long-press-to-drag targets such as iPhone Mirroring home-screen icons can be picked up and carried. Every phase defaults to zero, and Bridge hosts without `exactWindowDragPhases` refuse phased drags before dispatch.
+
 ## 4.9.12 - 2026-12-13
 
 **Highlights:** On macOS 27, `dialog list`, `dialog click` and `dialog dismiss` work with TextEdit's Open and Save panels again, and `verify` no longer reports every check as `unknown` because an unrelated system process hides its start time; a missing app now fails with `APP_NOT_FOUND` instead of an internal error; GPT-6.3 Astra and GPT-6.2 Astra can be selected in the CLI and Mac app (Tachikoma 0.7.0); browser automation moves to the audited Chrome DevTools MCP 1.16.0; out-of-range timing values no longer crash the daemon, capture or long drags; and a broad cleanup retires the local qualification tooling and removes about 72,000 lines.

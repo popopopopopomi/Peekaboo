@@ -15,6 +15,7 @@ struct DragRequest {
     let modifiers: String?
     let button: DragButton
     let profile: MovementProfileOption
+    let phases: ExactWindowDragPhases
 
     init(arguments: ToolArguments) throws {
         let foreground = arguments.getBool("foreground") == true
@@ -63,6 +64,24 @@ struct DragRequest {
             }
         }
 
+        let phases = try ExactWindowDragPhases(
+            holdBeforeMoveMilliseconds: arguments.validatedInt("hold_before_move_ms") ?? 0,
+            liftDistance: CGFloat(arguments.validatedNumber("lift_distance") ?? 0),
+            holdAfterLiftMilliseconds: arguments.validatedInt("hold_after_lift_ms") ?? 0,
+            holdBeforeReleaseMilliseconds: arguments.validatedInt("hold_before_release_ms") ?? 0)
+        if foreground, !phases.isNone {
+            throw DragToolError("Hold and lift phases are supported only for background drag.")
+        }
+        guard ExactWindowDragPhases.holdMillisecondsRange.contains(phases.holdBeforeMoveMilliseconds),
+              ExactWindowDragPhases.holdMillisecondsRange.contains(phases.holdAfterLiftMilliseconds),
+              ExactWindowDragPhases.holdMillisecondsRange.contains(phases.holdBeforeReleaseMilliseconds),
+              phases.liftDistance.isFinite, ExactWindowDragPhases.liftDistanceRange.contains(phases.liftDistance),
+              phases.holdAfterLiftMilliseconds == 0 || phases.liftDistance > 0
+        else {
+            throw DragToolError("Drag holds accept 0...5000 milliseconds each and lift_distance 0...32 points; " +
+                "hold_after_lift_ms requires a non-zero lift_distance.")
+        }
+
         if !foreground {
             guard let snapshot = arguments.getString("snapshot"), SnapshotReference(rawValue: snapshot) != nil
             else { throw DragToolError("Background drag requires one explicit fresh snapshot ID.") }
@@ -85,6 +104,7 @@ struct DragRequest {
         self.modifiers = arguments.getString("modifiers")
         self.button = button
         self.profile = profile
+        self.phases = phases
     }
 }
 
