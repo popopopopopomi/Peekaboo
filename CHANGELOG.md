@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Let background `drag` hold still after pressing, lift by a few points, and hold again before releasing (`--hold-before-move`, `--lift-distance`, `--hold-after-lift`, `--hold-before-release`; MCP `hold_before_move_ms`, `lift_distance`, `hold_after_lift_ms`, `hold_before_release_ms`), so long-press-to-drag targets such as iPhone Mirroring home-screen icons can be picked up and carried. Every phase defaults to zero, and Bridge hosts without `exactWindowDragPhases` refuse phased drags before dispatch.
 - Skip motion mask allocation and similarity scoring when consecutive watch frames have identical luma samples.
 
 ## 4.9.12 - 2026-12-13

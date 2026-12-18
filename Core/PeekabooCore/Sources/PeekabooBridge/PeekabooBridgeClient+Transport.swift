@@ -316,6 +316,15 @@ extension PeekabooBridgeClient {
                 message: "Bridge protocol 1.39 exact-window drag support is unavailable.",
                 hint: "Update the selected host; no foreground fallback was attempted.")
         }
+        if case let .exactWindowDrag(payload) = request.unwrappedOperationRequest,
+           !payload.phases.isNone, !self.exactWindowDragPhasesEnabled
+        {
+            throw DesktopActionFailure.preDispatchRefusal(
+                route: .bridge,
+                reason: .runtimeIncompatible,
+                message: "This Bridge host does not support exact-window drag hold or lift phases.",
+                hint: "Update and relaunch the Peekaboo Bridge host, or retry without phases.")
+        }
         if request.requiresExactWindowHeldPointerTerminalSupport,
            !self.exactWindowHeldPointerTerminalCleanupEnabled
         {

@@ -24,6 +24,13 @@ extension DragTool {
             message += " with modifiers (\(modifiers))"
         }
         message += " over \(movement.duration)ms with \(movement.steps) steps"
+        let phases = request.phases
+        if !phases.isNone {
+            message += " (hold before move \(phases.holdBeforeMoveMilliseconds)ms, " +
+                "lift \(String(format: "%.1f", Double(phases.liftDistance)))pt, " +
+                "hold after lift \(phases.holdAfterLiftMilliseconds)ms, " +
+                "hold before release \(phases.holdBeforeReleaseMilliseconds)ms)"
+        }
         message += " (distance: \(String(format: "%.1f", distance))px)"
         message += " in \(String(format: "%.2f", executionTime))s"
         message += ". Observe the target to verify the drop; delivery is unverified and unsafe to retry blindly."
@@ -45,6 +52,13 @@ extension DragTool {
             "distance": .double(distance),
             "execution_time": .double(executionTime),
         ]
+
+        if !phases.isNone {
+            metaData["hold_before_move_ms"] = .double(Double(phases.holdBeforeMoveMilliseconds))
+            metaData["lift_distance"] = .double(Double(phases.liftDistance))
+            metaData["hold_after_lift_ms"] = .double(Double(phases.holdAfterLiftMilliseconds))
+            metaData["hold_before_release_ms"] = .double(Double(phases.holdBeforeReleaseMilliseconds))
+        }
 
         if let modifiers = request.modifiers {
             metaData["modifiers"] = .string(modifiers)

@@ -1356,6 +1356,7 @@ private func protocolHostCapabilities(
     }
     if supportedVersions.upperBound >= PeekabooBridgeConstants.exactWindowDragVersion {
         capabilities.insert(PeekabooBridgeHostCapability.exactWindowDrag)
+        capabilities.insert(PeekabooBridgeHostCapability.exactWindowDragPhases)
     }
     if supportedVersions.upperBound >= PeekabooBridgeConstants.statelessClickVariantVersion {
         capabilities.insert(PeekabooBridgeHostCapability.statelessClickVariants)

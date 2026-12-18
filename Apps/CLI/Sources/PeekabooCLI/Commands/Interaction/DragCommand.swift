@@ -16,6 +16,10 @@ struct DragCommand: ActionOutputFormattable, ErrorHandlingCommand, OutputFormatt
 
     var duration: CLIDuration?
     var steps: Int?
+    var holdBeforeMove: CLIDuration?
+    var liftDistance: Double?
+    var holdAfterLift: CLIDuration?
+    var holdBeforeRelease: CLIDuration?
     var modifiers: CLIModifierList?
     var button = "left"
     var profile: String?
@@ -232,7 +236,8 @@ struct DragCommand: ActionOutputFormattable, ErrorHandlingCommand, OutputFormatt
             to: drag.to,
             durationMilliseconds: drag.duration,
             steps: drag.steps,
-            button: drag.button == .right ? .right : .left
+            button: drag.button == .right ? .right : .left,
+            phases: self.dragPhases
         )
         try request.validate()
         return try await self.services.snapshots.withSnapshotMutation(
@@ -274,6 +279,20 @@ struct DragCommand: ActionOutputFormattable, ErrorHandlingCommand, OutputFormatt
                   ExactWindowDragRequest.sampleCountRange.contains(self.steps ?? 20)
             else { throw ValidationError("Background drag accepts 1...10000ms and 1...96 steps") }
         }
+        let phases = self.dragPhases
+        if self.focusOptions.foreground, !phases.isNone {
+            throw ValidationError("--hold-before-move, --lift-distance, --hold-after-lift, and " +
+                "--hold-before-release apply only to background drag")
+        }
+        guard ExactWindowDragPhases.holdMillisecondsRange.contains(phases.holdBeforeMoveMilliseconds),
+              ExactWindowDragPhases.holdMillisecondsRange.contains(phases.holdAfterLiftMilliseconds),
+              ExactWindowDragPhases.holdMillisecondsRange.contains(phases.holdBeforeReleaseMilliseconds),
+              phases.liftDistance.isFinite, ExactWindowDragPhases.liftDistanceRange.contains(phases.liftDistance),
+              phases.holdAfterLiftMilliseconds == 0 || phases.liftDistance > 0
+        else {
+            throw ValidationError("Drag holds accept 0...5000ms each and --lift-distance 0...32 points; " +
+                "--hold-after-lift requires --lift-distance")
+        }
         if self.focusOptions.foreground, self.focusOptions.focusBackground {
             throw ValidationError("--foreground cannot be combined with --focus-background")
         }
@@ -285,6 +304,15 @@ struct DragCommand: ActionOutputFormattable, ErrorHandlingCommand, OutputFormatt
            CursorMovementProfileSelection(rawValue: profileName) == nil {
             throw ValidationError("Invalid profile '\(profileName)'. Use 'linear' or 'human'.")
         }
+    }
+
+    var dragPhases: ExactWindowDragPhases {
+        ExactWindowDragPhases(
+            holdBeforeMoveMilliseconds: self.holdBeforeMove?.roundedMilliseconds ?? 0,
+            liftDistance: CGFloat(self.liftDistance ?? 0),
+            holdAfterLiftMilliseconds: self.holdAfterLift?.roundedMilliseconds ?? 0,
+            holdBeforeReleaseMilliseconds: self.holdBeforeRelease?.roundedMilliseconds ?? 0
+        )
     }
 
     var resolvedButton: DragButton? {
@@ -379,6 +407,9 @@ extension DragCommand: ParsableCommand {
                   peekaboo drag --from "$SOURCE_ID" --to "500,250" --duration 2s --foreground
                   peekaboo drag --from "$SOURCE_ID" --to "$TARGET_ID" --modifiers shift --foreground
                   peekaboo drag --from "100,200" --to "400,300" --button right --foreground
+                  peekaboo drag --from "100,200" --to "100,400" --snapshot "$SNAPSHOT_ID" \\
+                    --hold-before-move 800ms --lift-distance 8 --hold-after-lift 300ms \\
+                    --duration 1s --steps 30 --hold-before-release 400ms
 
                 Background drag requires a fresh --snapshot and a bounded linear path inside that one window.
                 Coordinates are global logical points. Cross-window/app drops, modifiers, human profiles,
@@ -407,6 +438,10 @@ extension DragCommand: CommanderBindableCommand {
         if let steps: Int = try values.decodeOption("steps", as: Int.self) {
             self.steps = steps
         }
+        self.holdBeforeMove = try values.decodeOption("holdBeforeMove", as: CLIDuration.self)
+        self.liftDistance = try values.decodeOption("liftDistance", as: Double.self)
+        self.holdAfterLift = try values.decodeOption("holdAfterLift", as: CLIDuration.self)
+        self.holdBeforeRelease = try values.decodeOption("holdBeforeRelease", as: CLIDuration.self)
         self.modifiers = try values.decodeOption("modifiers", as: CLIModifierList.self)
         self.button = values.singleOption("button") ?? "left"
         self.profile = values.singleOption("profile")

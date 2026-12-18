@@ -73,6 +73,10 @@ public actor PeekabooBridgeClient {
         self.inputCapabilities.exactWindowDragEnabled
     }
 
+    var exactWindowDragPhasesEnabled: Bool {
+        self.inputCapabilities.exactWindowDragPhasesEnabled
+    }
+
     var exactWindowHeldPointerTerminalCleanupEnabled: Bool {
         self.inputCapabilities.exactWindowHeldPointerTerminalCleanupEnabled
     }
@@ -947,6 +951,7 @@ public actor PeekabooBridgeClient {
                         .beginExactWindowHeldPointer,
                     ]).isSubset(of: Set(handshake.enabledOperations ?? handshake.supportedOperations)),
                 exactWindowDragEnabled: handshake.supportsExactWindowDrag,
+                exactWindowDragPhasesEnabled: handshake.supportsExactWindowDragPhases,
                 exactWindowHeldPointerTerminalCleanupEnabled:
                 handshake.negotiatedVersion >= PeekabooBridgeConstants.exactWindowHeldPointerLifecycleVersion &&
                     handshake.hostCapabilities?.contains(
@@ -1573,6 +1578,7 @@ private struct PeekabooBridgeClientHandshakeInputs: Sendable {
 private struct PeekabooBridgeClientInputCapabilities: Sendable {
     var exactWindowHeldPointerLifecycleEnabled = false
     var exactWindowDragEnabled = false
+    var exactWindowDragPhasesEnabled = false
     var exactWindowHeldPointerTerminalCleanupEnabled = false
     var statelessClickVariantPayloadsEnabled = false
     var statelessClickVariantsEnabled = false

@@ -418,6 +418,8 @@ public enum PeekabooBridgeHostCapability {
     public static let plannerInventoryTransport = "plannerInventoryTransport"
     public static let exactWindowHeldPointerLifecycle = "exactWindowHeldPointerLifecycle"
     public static let exactWindowDrag = "exactWindowDrag"
+    /// Exact-window drag requests may carry hold and lift phases; hosts without it would drop them.
+    public static let exactWindowDragPhases = "exactWindowDragPhases"
     public static let statelessClickVariants = "statelessClickVariants"
     public static let agentExecutionTrace = "agentExecutionTrace"
     public static let processGenerationObservation = "processGenerationObservation"
@@ -513,6 +515,12 @@ public struct PeekabooBridgeHandshakeResponse: Codable, Sendable {
             self.hostCapabilities?.contains(PeekabooBridgeHostCapability.attestedOperationReceipts) == true &&
             self.supportedOperations.contains(.exactWindowDrag) &&
             (self.enabledOperations ?? self.supportedOperations).contains(.exactWindowDrag)
+    }
+
+    /// Hold and lift phases are additive drag fields; an older host would ignore them, so they need this capability.
+    public var supportsExactWindowDragPhases: Bool {
+        self.supportsExactWindowDrag &&
+            self.hostCapabilities?.contains(PeekabooBridgeHostCapability.exactWindowDragPhases) == true
     }
 
     public var supportsClipboardGuardedExactWindowHotkeys: Bool {

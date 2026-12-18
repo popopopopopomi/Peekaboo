@@ -36,6 +36,24 @@ struct PeekabooBridgeDragCapabilityTests {
         }
     }
 
+    @Test(arguments: [false, true], [false, true])
+    func `drag phases need drag support and their own host capability`(
+        dragComplete: Bool,
+        advertisesPhases: Bool)
+    {
+        var names = dragComplete ? Self.requiredCapabilities : [PeekabooBridgeHostCapability.exactWindowDrag]
+        if advertisesPhases {
+            names.append(PeekabooBridgeHostCapability.exactWindowDragPhases)
+        }
+        let handshake = BridgeTestFixtures.handshake(
+            negotiatedVersion: .init(major: 1, minor: 39),
+            supportedOperations: [.exactWindowDrag],
+            enabledOperations: nil,
+            hostCapabilities: names)
+        #expect(handshake.supportsExactWindowDrag == dragComplete)
+        #expect(handshake.supportsExactWindowDragPhases == (dragComplete && advertisesPhases))
+    }
+
     @Test
     func `an enabled but unadvertised drag cannot grant support`() throws {
         let handshake = BridgeTestFixtures.handshake(
