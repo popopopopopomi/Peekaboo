@@ -214,6 +214,27 @@ struct DetachedExactWindowFocusMetadataTests {
         #expect(result == nil)
     }
 
+    @Test
+    func `unsupported AXWindow reads the window ID from the element itself`() throws {
+        let native = AXUIElementCreateApplication(4242)
+        var values = try Self.nativeMetadata(window: native)
+        var unsupported = AXError.attributeUnsupported
+        try values[#require(Self.names.firstIndex(of: kAXWindowAttribute))] =
+            #require(AXValueCreate(.axError, &unsupported))
+        let metadata = try #require(DetachedExactWindowFocusReader.readMetadata(
+            copyAttributes: { _ in (.success, values) },
+            copyAttribute: { _ in Issue.record("Unexpected fallback"); return nil }))
+        let snapshot = DetachedExactWindowFocusReader.snapshot(
+            element: native,
+            processIdentifier: 4242,
+            metadata: metadata,
+            resolveWindowID: { element in
+                #expect(CFEqual(element, native))
+                return 2055
+            })
+        #expect(snapshot.windowID == 2055)
+    }
+
     @Test(arguments: [AXError.noValue, .attributeUnsupported, .notImplemented, .cannotComplete])
     func `decoded snapshot preserves actual subrole readability`(error: AXError) throws {
         let native = AXUIElementCreateApplication(4242)

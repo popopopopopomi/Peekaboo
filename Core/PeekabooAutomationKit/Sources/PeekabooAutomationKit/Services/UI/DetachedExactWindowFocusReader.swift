@@ -142,9 +142,16 @@ enum DetachedExactWindowFocusReader {
         } else {
             .zero
         }
-        let windowID = value(kAXWindowAttribute).flatMap { window -> Int? in
-            guard CFGetTypeID(window) == AXUIElementGetTypeID() else { return nil }
-            return resolveWindowID(unsafeDowncast(window, to: AXUIElement.self))
+        // Some apps (LINE for Mac, a Qt-style text area) list AXWindow among an element's attributes but answer
+        // "attribute unsupported" when it is read, although the window server still knows the window that holds the element.
+        // Only that answer falls back to the element's own window ID; a failed or malformed read stays unreadable.
+        let windowID: Int? = if metadata[kAXWindowAttribute]?.error == .attributeUnsupported {
+            resolveWindowID(element)
+        } else {
+            value(kAXWindowAttribute).flatMap { window -> Int? in
+                guard CFGetTypeID(window) == AXUIElementGetTypeID() else { return nil }
+                return resolveWindowID(unsafeDowncast(window, to: AXUIElement.self))
+            }
         }
         let role = value(kAXRoleAttribute) as? String
         let subrole = self.subroleObservation(metadata[kAXSubroleAttribute])
@@ -405,6 +412,7 @@ enum DetachedExactWindowFocusReader {
         if case let .failure(error) = self.validateOwningWindow(
             owningWindowRead,
             expectedWindowID: expected.windowID,
+            element: element,
             copyWindowID: { AXWindowIDResolver.copyWindowID($0, into: &$1) })
         {
             return .failure(error)
@@ -466,10 +474,17 @@ enum DetachedExactWindowFocusReader {
     static func validateOwningWindow(
         _ observation: AXDescriptorReader.SingleAttributeRead?,
         expectedWindowID: Int,
+        element: AXUIElement,
         copyWindowID: (AXUIElement, inout CGWindowID) -> AXError) -> Result<Void, FocusedElementReceiptError>
     {
         guard let observation else {
             return .failure(.windowObservationFailed(stage: .owningWindow, errorCode: nil))
+        }
+        // See `snapshot`: an app that does not serve AXWindow still has its window ID read from the element itself.
+        if observation.error == .attributeUnsupported {
+            return self.windowIdentifier(element, stage: .owningWindowID, copyWindowID: copyWindowID).flatMap { actual in
+                actual == expectedWindowID ? .success(()) : .failure(.windowMismatch)
+            }
         }
         guard observation.error == .success else {
             return .failure(.windowObservationFailed(stage: .owningWindow, errorCode: observation.error.rawValue))

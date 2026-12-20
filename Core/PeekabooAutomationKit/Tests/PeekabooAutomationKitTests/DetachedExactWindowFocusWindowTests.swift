@@ -144,13 +144,13 @@ struct DetachedExactWindowFocusWindowTests {
         .invalidUIElement,
         .apiDisabled,
         .noValue,
-        .attributeUnsupported,
         .failure,
     ])
     func `owning window read failures retain native status without ID lookup`(error: AXError) {
         let result = DetachedExactWindowFocusReader.validateOwningWindow(
             .init(error: error, value: self.first),
             expectedWindowID: 42,
+            element: self.first,
             copyWindowID: { _, _ in Issue.record("Failed AXWindow read must not query ID"); return .success })
         #expect(throws: FocusedElementReceiptError.windowObservationFailed(
             stage: .owningWindow,
@@ -170,10 +170,46 @@ struct DetachedExactWindowFocusWindowTests {
             let result = DetachedExactWindowFocusReader.validateOwningWindow(
                 observation,
                 expectedWindowID: 42,
+                element: self.first,
                 copyWindowID: { _, _ in Issue.record("Malformed AXWindow must not query ID"); return .success })
             #expect(throws: FocusedElementReceiptError.windowObservationFailed(stage: .owningWindow, errorCode: nil)) {
                 try result.get()
             }
+        }
+    }
+
+    @Test(arguments: [CGWindowID(42), 99])
+    func `unsupported AXWindow falls back to the element's own window ID`(actual: CGWindowID) throws {
+        var reads = 0
+        let result = DetachedExactWindowFocusReader.validateOwningWindow(
+            .init(error: .attributeUnsupported, value: nil),
+            expectedWindowID: 42,
+            element: self.first,
+            copyWindowID: { element, id in
+                #expect(CFEqual(element, self.first))
+                reads += 1
+                id = actual
+                return .success
+            })
+        if actual == 42 {
+            try result.get()
+        } else {
+            #expect(throws: FocusedElementReceiptError.windowMismatch) { try result.get() }
+        }
+        #expect(reads == 1)
+    }
+
+    @Test
+    func `unsupported AXWindow with an unreadable own window ID stays unreadable`() {
+        let result = DetachedExactWindowFocusReader.validateOwningWindow(
+            .init(error: .attributeUnsupported, value: nil),
+            expectedWindowID: 42,
+            element: self.first,
+            copyWindowID: { _, _ in .cannotComplete })
+        #expect(throws: FocusedElementReceiptError.windowObservationFailed(
+            stage: .owningWindowID, errorCode: AXError.cannotComplete.rawValue))
+        {
+            try result.get()
         }
     }
 
@@ -183,6 +219,7 @@ struct DetachedExactWindowFocusWindowTests {
         let result = DetachedExactWindowFocusReader.validateOwningWindow(
             .init(error: .success, value: self.first),
             expectedWindowID: 42,
+            element: self.first,
             copyWindowID: { element, _ in
                 #expect(CFEqual(element, self.first))
                 reads += 1
@@ -202,6 +239,7 @@ struct DetachedExactWindowFocusWindowTests {
         let result = DetachedExactWindowFocusReader.validateOwningWindow(
             .init(error: .success, value: self.first),
             expectedWindowID: 42,
+            element: self.first,
             copyWindowID: { element, id in
                 #expect(CFEqual(element, self.first))
                 reads += 1
